@@ -93,6 +93,8 @@ function popCloud(m,p,showWord=true){
 function drawEffects(v,m,effects){
   const {point,u}=v;
   for(let z of effects){
+    if(z.k==='salvo')continue;
+    if(z.k==='blast'){const p=point(z.a);rocketBlast(p.x,p.y,u,z.age,z.radius);continue}
     if(z.k==='bolt'||z.k==='flak'){legendEffect(z,v);continue}
     const o=z.age/(z.k==='shot'?shotDuration(z.kind,z.count):z.life),fade=min(1,(1-o)*3.2);
     if(o>=1)continue;
@@ -103,8 +105,8 @@ function drawEffects(v,m,effects){
       const path=z.ricochet?.map(p=>{const v=point(p);return {x:(v.x-a.x)/(.95*u),y:(v.y-a.y-15*u)/(.95*u)}});
       save(a.x,a.y+15*u,.95*u);shootArt(z.kind,z.rank,z.count,z.age,(b.x-a.x)/(.95*u),(b.y-a.y)/(.95*u),len/.95,path);back()
     }else if(z.k==='broom'){
-      for(let j=8;j>=0;j--){
-        const s=point(m.road.at(m.road.total*(1-clamp(o*1.3-j*.033,0,1))));
+      for(const road of (m.lv.ports.map(port=>port[0])))for(let j=8;j>=0;j--){
+        const s=point(road.at(road.total*(1-clamp(o*1.3-j*.033,0,1))));
         if(!j)broomArt(s.x,s.y,u);else smoke(s.x+(j%3)*u*6,s.y,u*(1.3-j*.12),j)
       }
     }else{
@@ -180,4 +182,3 @@ function shootArt(k,r,n,age,dx,dy,len=330,path=null){
   }
   back()
 }
-

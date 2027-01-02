@@ -102,7 +102,7 @@ const chapters=[
  ["Rauschen im Bart","Linus dreht am Empfangsknopf. Zwischen zwei Sendern hört er das Tuten eines Schiffes."],
  ["Der falsche Ton","Der Techniker sucht das Kratzen auf der Platte. Ein Eiswürfel hat die Rille zur Rutschbahn erklärt."],
  ["Dinkel dreht auf","DJ Dinkel legt die Platte schneller auf. Im Refrain verkündet er den nächsten Halt der großen Tournee."],
- ["Der Schaufelraddampfer","Am Mississippi legt ein schwimmender Ballsaal an. Der Kapitän akzeptiert nur Eintrittskarten aus Waffelteig."],
+ ["Der Schaufelraddampfer","Auf dem Mississippi treibt ein Ballsaal. Zwei Lederkappen tauchen hinter dem Schornstein auf. Hedi gibt Laut, Heidi nimmt die erste Waffel ins Visier."],
  ["Deck drei","Unter dem Klavier auf Deck drei hat ein Brösel seinen Namen eingeritzt. Darunter steht „Bald zu Hause“."],
  ["Durch den Nebel","Aus dem Nebel leuchten zwei Augen. Dann noch zwei. Dann rollt ein ganzer Frühstückswagen aus der Kajüte."],
  ["Das große Los","Die Tombola verspricht ein eigenes Zimmer. Linus zieht den Hauptgewinn und erhält einen ziemlich langen Zündschlüssel."],
@@ -112,7 +112,7 @@ const chapters=[
  ["Der Mann im Mond","Marcel putzt das Fenster. Der Mann im Mond hat denselben gezwirbelten Bart wie der Herr daheim."],
  ["Einmal zum Mitnehmen","Die Kellnerin wickelt den Mond in eine Serviette. Auf der Rückseite steht die Uhrzeit für die letzte Vorstellung."],
  ["Zündung!","Captain Croissant springt in die Rakete und jagt in kurzen Schüben los. Sein Ziel ist der Wecker auf dem Nachttisch."],
- ["Fünf vor sieben","Die Rakete landet zwischen zwei Zahnrädern. In fünf Minuten klingelt der Wecker und der Herr wacht auf."],
+ ["Fünf vor sieben","Zwischen den Zahnrädern stellt Heidi fünf Raketen scharf. Hedi zieht die Fliegerbrille fest. Noch fünf Minuten, bis der Wecker klingelt!"],
  ["Die Unruh","Ein Brösel reitet auf der Unruh. Mit jedem Schwung wirft er ein Stück Gepäck zur anderen Seite."],
  ["Verlorene Sekunden","Der Sekundenzeiger stottert. In der Lücke zwischen Tick und Tack proben vier Barbiere den Schlussakkord."],
  ["Die Spieluhr","Hinter dem Zifferblatt dreht sich eine winzige Sängerin. Sie zeigt auf einen freien Stuhl in der ersten Reihe."],
@@ -123,7 +123,7 @@ const chapters=[
  ["Die Generalprobe","Die Tür zum neuen Jazzclub klemmt. Ein letzter Dreh am Schnurrbart soll den Schlüssel ersetzen."],
  ["Der letzte Vorhang","Diva Dacquoise holt Luft. Haltet die rote Tür noch zehn Wellen lang, bis der neue Jazzclub seine Türen öffnet!"]
 ];
-const ending='Die Tür hält. Marcel und Linus öffnen nebenan einen Jazzclub im Lebkuchenhaus. Die Brösel ziehen ein, Pianissimo spielt bis zum Frühstück. Und der Herr? Der schläft noch.';
+const ending='Die Tür hält. Marcel und Linus öffnen nebenan einen Jazzclub im Lebkuchenhaus. Hedi und Heidi fliegen die Instrumente ein. Pianissimo spielt bis zum Frühstück. Und der Herr? Der schläft noch.';
 const difficulties=[
  {name:'Einfach',hp:.81,pace:.95,gap:1.04,help:'In Ruhe aufbauen'},
  {name:'Mittel',hp:1.07,pace:1.015,gap:.98,help:'Die Mischung macht’s'},
@@ -131,4 +131,4 @@ const difficulties=[
 ];
 const boardWidth=1440,boardHeight=810;
 const waveCounts=[5,6,7,8,10];
-
+const waveTotal=id=>waveCounts[id%5]+[0,0,0,0,0,1,1,2,2,3,4,4,5,6,7,8,10,12,14,15][Math.floor(id/5)];

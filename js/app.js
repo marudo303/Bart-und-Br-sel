@@ -28,7 +28,7 @@ function portraits(){
   drawHeroCards();
   document.querySelectorAll('canvas[data-sprite]').forEach(c=>{
     let k=c.dataset.sprite;setPen(c.getContext('2d'));g.clearRect(0,0,c.width,c.height)
-    if(isHero(+k)){save(c.width*.44,c.height*.686,c.width/221);gun(+k,1.3);back()}
+    if(isHero(+k)){save(c.width*(+k===12?.49:.44),c.height*.686,c.width/221);gun(+k,1.3);back()}
     else if(+k>=0){save(c.width*(+k===2?.459:.49),c.height*.666,c.width/202);gun(+k,1.3);back()}
     else{
       save(c.width*.48,c.height*.83,c.width/(food[k]?.boss||k==='a'?188:163));
@@ -52,8 +52,8 @@ function drawHeroCards(t=0,only=null){
       g.translate(-p.hx,3-p.hy);
       heroCoat(p);heroHead(p)
     }else{
-      save(w*(dir===1?.44:.56),w*.68,w/216);
-      gun(k,t,0,2,dir)
+      save(w*(k===12?.5:dir===1?.44:.56),w*.68,w/216);
+      gun(k,t,0,0,dir)
     }
     back()
   }
@@ -105,6 +105,15 @@ function announce(msg){
 function feedback(k,a,b){
   const pos=p=>({x:p.x,y:p.y});
   const fx=(life,data)=>effects.push({age:0,life,k,...data});
+  if(k==='salvo'){
+    fx(.74,{a:pos(a),b:pos(b),count:a.fire});
+    a.recent=effects.at(-1);popSound(12);return
+  }
+  if(k==='blast'){
+    fx(.44,{a:pos(a),radius:b});
+    if(!a.i)rocketThump();
+    dirty=true;return
+  }
   if(k==='bolt'||k==='flak'){
     const points=(k==='bolt'?b:[b]).map(pos);
     fx(.49,{a:pos(a),b:points[0],points,kind:a.kind,count:a.fire});
@@ -124,7 +133,7 @@ function feedback(k,a,b){
     return
   }
   if(k==='spawn'){enemySound(a.kind);return}
-  if(k==='pop'){fx(.79,{a:pos(a),value:food[a.kind].money,kind:a.kind,phase:a.phase,dir:view.point(game.road.at(a.d+6)).x<view.point(a).x?-1:1});enemyPop(a.kind)}
+  if(k==='pop'){fx(.79,{a:pos(a),value:a.reward,kind:a.kind,phase:a.phase,dir:view.point(a.road.at(a.d+6)).x<view.point(a).x?-1:1});enemyPop(a.kind)}
   if(k==='leak'){fx(.7,{a:pos(a),hurt:food[a.kind].hurt});foley(280,40,.35,.1,'triangle')}
   if(k==='boss'){announce(food[a.kind].name+' ist da!');}
   if(k==='broom'){fx(.78,{});foley(95,1020,.36,.065,'triangle')}
@@ -149,7 +158,7 @@ function fitBoard(){
   if(!game)return;
   const w=$('field').clientWidth,h=$('field').clientHeight;
   if(!w||!h)return;
-  view=viewFor(w,h);
+  view=viewFor(w,h,game.lv);
   const px=min(window.devicePixelRatio||1,2.5,SQ(3500000/(w*h)));
   board.width=still.width=Math.round(px*w);board.height=still.height=Math.round(px*h);
   setPen(still.getContext('2d',{alpha:false}));g.setTransform(px,0,0,px,0,0);drawTable(view,game);
@@ -166,7 +175,7 @@ function updateSpots(){
   if(!view||!game)return;
   $('spots').innerHTML=game.lv.pads.map((p,i)=>{
     const t=game.towers[i],a=view.pad(p),size=max(43,(t?145:120)*view.u);
-    const name=t?unitFor(t.kind).name+(isHero(t.kind)?' · Held':' Stufe '+(t.rank+1)):'Bauplatz '+(i+1);
+    const name=t?unitFor(t.kind).name+(isHero(t.kind)?' · Held':'')+' Stufe '+(t.rank+1):'Bauplatz '+(i+1);
     return btn('slot-'+i,'','pad','aria-label="'+name+'" aria-pressed="'+(sel===i)+'" style="left:'+a.x+'px;top:'+a.y+'px;width:'+size+'px;height:'+size+'px"')
   }).join('')
 }
@@ -186,12 +195,14 @@ function refresh(){
       html=caption('Freier Bauplatz','Du hast '+m.gold+' Münzen.')+close
     }else{
       const s=stats(t),d=unitFor(t.kind);
-      const hero=isHero(t.kind),canCall=m.called.some((x,i)=>!x&&allowed(7+i));
-      html=caption((d.short||d.name)+(hero?' ★':' · '+(t.rank+1)),d.role+' · '+(t.kind===9?((1.4+.3*t.rank).toFixed(1).replace('.',',')+' s Halt'):t.kind===10?((70+5*t.rank)+' % langsamer'):s.hit+' Schaden')+(t.kind===6&&t.rank<2&&allowed(6,t.rank+1)?' · wächst in '+(3-t.age%3)+' W.':''));
-      if(!hero){
-        if(t.rank<2&&!allowed(t.kind,t.rank+1))html+=btn('tree','★ Stufe '+roman[t.rank+1],'pill light');
-        else if(t.rank<2)html+=btn('upgrade','Aufrüsten '+price(s.cost),'pill','aria-disabled="'+(s.cost>m.gold)+'"')
-        if(allowed(7)||allowed(8))html+=btn('heroes','<span>★ Helden</span>'+(canCall?price(heroCost):'<small>vergeben</small>'),'pill heroBtn'+(m.gold>=heroCost&&canCall?' lit':''))
+      const hero=isHero(t.kind),canCall=m.called.some((x,i)=>!x&&allowed(heroKinds[i]));
+      html=caption((d.short||d.name)+(hero?' ★ ':' · ')+roman[t.rank],d.role+' · '+(t.kind===9?((1.4+.3*t.rank).toFixed(1).replace('.',',')+' s Halt'):t.kind===10?((70+5*t.rank)+' % langsamer'):s.hit+' Schaden')+(t.kind===6&&t.rank<2&&allowed(6,t.rank+1)?' · wächst in '+(3-t.age%3)+' W.':''));
+      if(t.rank<(hero?1:2)){
+        if(!allowed(t.kind,t.rank+1))html+=btn('tree','★ Stufe '+roman[t.rank+1],'pill light');
+        else html+=btn('upgrade','Aufrüsten '+price(s.cost),'pill','aria-disabled="'+(s.cost>m.gold)+'"')
+      }
+      if(!hero&&heroKinds.some(k=>allowed(k))){
+        html+=btn('heroes','<span>★ Helden</span>'+(canCall?price(heroCost):'<small>vergeben</small>'),'pill heroBtn'+(m.gold>=heroCost&&canCall?' lit':''))
       }
       html+=btn('sell','Verkaufen '+price(s.sell),'pill light')+close
     }
@@ -203,7 +214,7 @@ function refresh(){
   }else if(m.mode==='ready'){
     const built=m.towers.some(Boolean);
     let helper=built?(m.wave===0&&m.gold>=65?'Baue ein zweites Geschütz an einer Kurve.':'Tippe zum Aufrüsten auf ein Geschütz.'):(m.id===0?'Tippe auf das grüne + und wähle den Imperial.':'Tippe auf ein + und wähle ein Geschütz.');
-    if(built&&m.gold>=heroCost&&m.called.some((x,i)=>!x&&allowed(7+i)))helper='Turm antippen und unter „Helden“ befördern.';
+    if(built&&m.gold>=heroCost&&m.called.some((x,i)=>!x&&allowed(heroKinds[i])))helper='Turm antippen und unter „Helden“ befördern.';
     if(m.bossWave)helper=food[worlds[m.lv.world].boss].hint;
     html=caption(built?m.caption:lv.name,helper)+btn('wave',svg('play')+'Welle starten','cta',built?'':'disabled')
   }else html=caption(m.mode==='won'?'Geschafft!':'Aufgewacht!',lv.name);
@@ -225,7 +236,7 @@ function begin(i,snap=null){
   $('notice').hidden=true;$('announcement').hidden=true;
   $('start').hidden=true;$('match').hidden=false;
   dismiss();saveStage();fitBoard();refresh();
-  if(!snap&&!quiet)$("field").animate?.([{clipPath:"circle(4% at 50% 50%)"},{clipPath:"circle(73% at 50% 50%)"}],{duration:480,easing:"ease-out"});
+  if(!snap&&!quiet)board.animate?.([{clipPath:"circle(4% at 50% 50%)"},{clipPath:"circle(73% at 50% 50%)"}],{duration:480,easing:"ease-out"});
   if(!durable&&!cloud)notice('Speichern ist in diesem Browser gesperrt.',3500)
 }
 function home(){
@@ -251,12 +262,12 @@ function openScene(name){
         '<p><b>'+unit.name+'</b> wird zum Helden. Jeder Held ist einmal pro Levelversuch verfügbar.</p>'+
         '<div class="heroCards">'+legends.map((d,i)=>{
           const used=game.called[i],missing=heroCost-game.gold;
-          const note=!allowed(7+i)?'Im Talentbaum':used?(game.towers.some(v=>v?.kind===7+i)?'Im Einsatz':'Schon eingesetzt'):missing>0?'Noch '+missing+' Münzen':'Für '+price(heroCost)+' befördern';
+          const note=!allowed(heroKinds[i])?'Im Upgrade Shop':used?(game.towers.some(v=>v?.kind===heroKinds[i])?'Im Einsatz':'Schon eingesetzt'):missing>0?'Noch '+missing+' Münzen':'Für '+price(heroCost)+' befördern';
           return '<section class="heroCard h'+i+'">'+
-            '<div class="heroStage"><canvas data-actor="'+(7+i)+'" width="270" height="270"></canvas></div>'+
+            '<div class="heroStage"><canvas data-actor="'+(heroKinds[i])+'" width="270" height="270"></canvas></div>'+
             '<strong>'+d.name+'</strong><em>'+d.weapon+'</em><span>'+d.info+'</span>'+
-            btn('promote-'+i,note,'pill',!allowed(7+i)||used||missing>0?'disabled':'aria-label="'+d.name+' für 1.000 Münzen befördern"')+'</section>'
-        }).join('')+'</div>'+foot('1.000 Münzen pro Held. Auch nach dem Verkauf bleibt der Held für diese Runde gesperrt.');break}
+            btn('promote-'+i,note,'pill',!allowed(heroKinds[i])||used||missing>0?'disabled':'aria-label="'+d.name+' für 1.000 Münzen befördern"')+'</section>'
+        }).join('')+'</div>'+foot('1.000 Münzen pro Held, weitere 1.200 für Stufe II. Auch nach dem Verkauf bleibt der Held für diese Runde gesperrt.');break}
     case 'retire':{
       const t=game.towers[sel],name=unitFor(t.kind).name;
       html=heading('Held im Einsatz',name+' verkaufen?')+
@@ -276,20 +287,20 @@ function openScene(name){
     case 'shopHelp':
     case 'help':case 'helpPause':
       html=heading('So geht’s','Rette den Bart!')
-        +'<p>Im Story-Modus schaltest du mit Sternen Türme und Stufen unter „Talente“ frei. Freies Spiel und Endlos bieten alle Geschütze. Die Brösel wollen einziehen. Erreichen sie die rote Tür, verlierst du Herzen. Bei null wacht der Herr auf!</p>'
+        +'<p>Im Story-Modus schaltest du mit Sternen Türme und Stufen unter „Upgrade Shop“ frei. Freies Spiel und Endlos bieten alle Geschütze. Die Brösel wollen einziehen. Erreichen sie die rote Tür, verlierst du Herzen. Bei null wacht der Herr auf!</p>'
         +'<p>Tippe auf ein <b>+</b> am Weg und kaufe ein Geschütz. Starte die Welle. Die Barbiere zielen und feuern selbst.</p>'
         +types.map((d,i)=>'<div class="explain">'+icon(i)+'<span><b>'+d.name+'</b> · '+d.info+'</span></div>').join('')
         +'<p>Tippe einen Turm an, um ihn aufzurüsten, zu verkaufen oder zum <b>Helden</b> zu machen. Die Brösel warten, bis du fertig bist.</p>'
-        +'<p>Für je <b>1.000 Münzen</b> kann jeder Turm auf jeder Stufe zu Marcel oder Linus werden. Jeder kommt pro Levelversuch genau einmal, auch wenn du ihn verkaufst.</p>'
-        +legends.map((d,i)=>'<div class="explain">'+icon(i+7)+'<span><b>'+d.name+' · '+d.weapon+'</b> · '+d.info+'</span></div>').join('')
-        +'<p>Jede Welt hat fünf Level mit 5, 6, 7, 8 und 10 Wellen. In Welle 10 kommt der Endboss. Er kostet alle fünf Herzen, wenn er durchkommt.</p>'
+        +'<p>Für je <b>1.000 Münzen</b> kann jeder Turm auf jeder Stufe zu Marcel, Linus oder der Flugstaffel Hedi und Heidi werden. Stufe II kostet weitere 1.200 Münzen. Jeder Held ist pro Versuch einmal verfügbar, auch wenn du ihn verkaufst.</p>'
+        +legends.map((d,i)=>'<div class="explain">'+icon(heroKinds[i])+'<span><b>'+d.name+' · '+d.weapon+'</b> · '+d.info+'</span></div>').join('')
+        +'<p>Jedes Kapitel hat fünf Level. Ab Kapitel 6 verzweigen sich die Wege, ab Kapitel 11 gibt es zwei Eingänge und ab Kapitel 16 drei. Der Endboss kommt in der letzten Welle des fünften Levels, im Finale in Welle 25. Er kostet alle fünf Herzen, wenn er durchkommt.</p>'
         +foot('Der Besen bremst den ganzen Pulk und lädt in 24 Sekunden nach. Für fünf Herzen gibt es drei Sterne, für drei oder vier Herzen zwei, sonst einen. In der Rangliste zählt deine beste Story-Wertung je Level.')
         +stacked(btn('back','Alles klar!','cta'));break;
     case 'pause':
       html=heading('Kurze Pause',game.lv.name)+'<p>'+difficulties[prog.difficulty].name+' · Level '+(game.id+1)+' · Welle '+(1+game.wave)+(game.endless?' · Endlos':' von '+game.lv.waves.length)+'</p>'
        +stacked(btn('back',svg('play')+' Weiter','cta'))
        +duo(btn('lex','Lexikon','pill light')+btn('settings','Einstellungen','pill light'))
-       +duo(btn('help','Hilfe','pill light')+(mode==='story'?btn('tree','★ Talente','pill light'):btn('range','Schießstand','pill light')))
+       +duo(btn('help','Hilfe','pill light')+(mode==='story'?btn('tree','★ Upgrade Shop','pill light'):btn('range','Schießstand','pill light')))
        +duo(btn('restart','Neu starten','pill')+btn('home','Hauptmenü','pill'))
        +foot(durable?'Gespeichert wird am Wellenanfang · '+statusText()+'':'Der Spielstand bleibt nur in dieser Sitzung erhalten.');break;
     case 'restart':
@@ -309,7 +320,7 @@ function openScene(name){
        +'<p>'+game.kills+' Gegner gestoppt · '+game.hearts+' von 5 Herzen</p>'
        +foot(done?'Die Mieter packen ihre Koffer.':'Nächster Halt · '+levels[game.id+1].name)
        +stacked(done?btn('endcard','Abspann','cta'):btn('next',svg('play')+' Weiter zu Level '+(game.id+2),'cta'))
-       +duo(btn('again','Nochmal')+btn('levels','Level wählen','pill light'))+(mode==='story'?duo(btn('tree','★ Talente · '+Ledger.credits(player),'pill light')+btn('home','Hauptmenü','pill light')):'');break}
+       +duo(btn('again','Nochmal')+btn('levels','Level wählen','pill light'))+(mode==='story'?duo(btn('tree','★ Upgrade Shop · '+Ledger.credits(player),'pill light')+btn('home','Hauptmenü','pill light')):'');break}
   }
   $('inner').innerHTML=html;portraits();sceneReady(name);
   if(name==='levels'){
@@ -398,7 +409,7 @@ function handle(act){
     if(scene==='shop')dismiss();
     if(!m.buy(sel,n)){notice('Noch '+(types[n].cost-m.gold)+' Münzen nötig.');return}
   }else if(k==='upgrade'){
-    const t=m.towers[sel],u=types[t.kind].ups[t.rank];
+    const t=m.towers[sel],u=unitFor(t.kind).ups[t.rank];
     if(!m.improve(sel)){notice('Noch '+(stats(t).cost-m.gold)+' Münzen nötig.');return}
     announce(u)
   }else if(k==='sell'||k==='confirmSale'){
@@ -503,6 +514,7 @@ function advanceFilm(now){
   }
 }
 makeGrain();soundButtons();drawHeroCards();home();loadBook();
-if(location.hash==='#schiessstand'||location.hash==='#helden'){openScene('range');if(location.hash==='#helden')rangeHandle('test',7)}
+if(location.hash==='#flugstaffel'){openScene('range');rangeHandle('test',12);rangeHandle('fire')}
+else if(location.hash==='#schiessstand'||location.hash==='#helden'){openScene('range');if(location.hash==='#helden')rangeHandle('test',7)}
 else if(location.hash==='#level')handle('free');
 requestAnimationFrame(frame);

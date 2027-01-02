@@ -354,9 +354,10 @@ function quadFlak(p){
     }
   }
 }
-function legendGun(kind,t,kick,dir,ready,aim){
+function legendGun(kind,t,kick,dir,ready,aim,rank=0){
   const p=heroAct(kind,t,kick,ready,aim),w=p.w;
-  baseTin(p.coil?0:2,2);
+  baseTin(p.coil?0:2,rank?2:1);
+  if(rank)aceBadge(t,p.coil?teal:red);
   save(0,0,dir,1);
   heroCoat(p);
   heroSleeve(p,-1,w.handle);

@@ -65,8 +65,9 @@ function recoilAt(kick){
   return cos(t*7.9)*Math.exp(-3.9*t)*(1-t)
 }
 function gun(kind,time=0,kick=0,rank=0,dir=1,ready=0,stunned=0,aim=null){
+  if(kind===12)return pilots(time,kick,rank,dir,ready,aim);
   if(kind>8)return workshop(kind,time,kick,rank,dir,ready,aim);
-  if(isHero(kind))return legendGun(kind,time,kick,dir,ready,aim);
+  if(isHero(kind))return legendGun(kind,time,kick,dir,ready,aim,rank);
   const rc=recoilAt(kick);
   baseTin(kind,rank);
   save(0,0,dir,1);
@@ -210,4 +211,3 @@ function marksman(t,rank,ready,a,age){
     rect(-5,-3.3,12,6.6,1,'#ffb32a',ink,1.7);line(cream,1.4,-3,-1,5,-1);line(ink,2,-5,-4,-5,4);back()
   }
 }
-

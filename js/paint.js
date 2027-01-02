@@ -1,4 +1,5 @@
-function viewFor(w,h){
+function viewFor(w,h,lv={}){
+  const boardWidth=lv.width||1440,boardHeight=lv.height||810;
   const flip=h>w,sw=flip?boardHeight:boardWidth,sh=flip?boardWidth:boardHeight;
   const air=flip?156:74;
   const sx=min(w/sw,h/(sh+air)*1.69),sy=min(h/(sh+air),w/sw*1.67);
@@ -130,6 +131,40 @@ function drawTable(v,m){
   let seed=4443;
   const roll=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const [milk,edge,shadow,traces]=worlds[m.lv.world].trail;
+  if(m.lv.roads.length>1){
+    // Outline the union, so there is no seam where a lane rejoins.
+    const roads=m.lv.roads,stroke=(c,width,dy)=>{
+      save(0,dy*u);g.beginPath();
+      for(const road of roads){
+        const p=point(road.pts[0]);
+        if(v.flip)g.moveTo(p.x,max(p.y,h+6));else g.moveTo(min(p.x,-6),p.y);
+        for(const z of road.pts){const a=point(z);g.lineTo(a.x,a.y)}
+      }
+      g.strokeStyle=c;g.lineWidth=width*u;g.stroke();back()
+    };
+    stroke('#65281750',111,7);stroke(shadow,106,3);stroke(edge,101,2);stroke(milk,92,-1);
+    const marks=[];
+    for(const road of roads){
+      for(let d=218;d<road.total-165;d+=185){
+        const c=road.at(d);
+        if(marks.some(p=>dist(p,c)<144))continue;
+        marks.push(c);
+        const a=point(c),b=point(road.at(d+15));
+        save(a.x,a.y,u,u,Math.atan2(b.y-a.y,b.x-a.x));
+        for(const x of [-10,5])line(traces+'88',6,x-5,-12,x+6,0,x-5,12);
+        curve('#fffde4cc',3,-46,-32,-30,-38,-11,-35);
+        for(let j=0;j<14;j++)circ(140*roll()-70,72*roll()-36,1+roll()*3,1.3,roll()>.5?traces+'50':'#fffde995',null);
+        back()
+      }
+    }
+    const colors=['#b43e23','#14756b','#594277'];
+    m.lv.ports.forEach(([road],i)=>{
+      const p=point(road.at(-road.pts[0].x+49));
+      save(p.x,p.y,u);circ(0,3,36,36,ink,null);circ(0,0,35,35,brass);
+      circ(0,0,29,29,colors[i],ink,2);label('ABC'[i],0,0,37,cream,null);back()
+    });
+    return
+  }
   const road=m.road;
   const trailPos=i=>{
     const p=point(road.at(i)),a=point(road.at(i-3)),b=point(road.at(i+3));
@@ -245,7 +280,7 @@ function drawFrame(v,m,t,slot,effects){
   layFields(v,m,t);
   for(const a of m.growth){
     for(let n=-4;n<=4;n++){
-      const p=point(m.road.at(a.d+n*a.r/4)),k=min(1,a.time*2);
+      const p=point(a.road.at(a.d+n*a.r/4)),k=min(1,a.time*2);
       save(p.x,p.y,u*k);tuft(t+n);back()
     }
   }
@@ -283,7 +318,7 @@ function drawFrame(v,m,t,slot,effects){
       const target=q&&isHero(twr.kind)?heroLocal(s,q,u):null;
       gun(twr.kind,cel+twr.i*1.4,max(twr.kick,.28-age),twr.rank,dir,charge,0,{angle,age,count:twr.fire,target});back()
     }else{
-      const k=mob.kind,dir=point(m.road.at(mob.d+8)).x<s.x?-1:1;
+      const k=mob.kind,dir=point(mob.road.at(mob.d+8)).x<s.x?-1:1;
       const ratio=(k==='a'?.78:k==='p'?.98:food[k].boss?1.04:.94);
       const reaction=mob.flash?sin(PI*clamp((.24-mob.flash-.07)/.17,0,1)):0;
       save(s.x,s.y+30*u,dir*ratio*u,ratio*u);
@@ -300,6 +335,6 @@ function drawFrame(v,m,t,slot,effects){
       }
     }
   }
+  for(const r of m.rockets)if(r.age>=0)missileArt(v,r);
   drawEffects(v,m,effects)
 }
-

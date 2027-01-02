@@ -98,7 +98,7 @@ function supportArt(k,r,progress,dx,dy,points=null){
 }
 function layFields(v,m,t){
   for(const a of m.fields){
-    const at=z=>v.point(m.road.at(z)),p=at(a.d),b=at(a.d+9),angle=Math.atan2(b.y-p.y,b.x-p.x);
+    const at=z=>v.point(a.road.at(z)),p=at(a.d),b=at(a.d+9),angle=Math.atan2(b.y-p.y,b.x-p.x);
     save();g.globalAlpha*=min(1,a.time*4);
     if(a.kind===9){
       save(p.x,p.y,v.u*1.14,v.u*1.14,angle+PI/2);combGate(a.rank);back()

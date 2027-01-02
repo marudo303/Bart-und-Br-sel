@@ -205,8 +205,19 @@ function popSound(k,vol){
     case 8:for(let i=0;i<4;i++){tone(221-i*13,43,.119,.172,'triangle',i*.043);puff(3910,200,.078,.152,i*.043)}tap(2332,.222,.056);break;
     case 9:tap(430,0,.26);tap(345,.101,.26);puff(2350,167,.15,.2,.1);tone(144,70,.18,.23,'triangle',.11);break;
     case 10:for(let i=0;i<5;i++)tone(148+i*35,550+i*75,.092,.183,'sine',i*.045);puff(1160,71,.265,.255);break;
+    case 12:
+      // Two short, differently pitched calls, a latch, and the rising rocket jets.
+      for(const [f,l] of [[342,0],[490,.128]]){
+        tone(f*.69,f*1.35,.043,.15,'triangle',l);tone(f*1.35,f*.56,.093,.119,'sawtooth',l+.036);
+        puff(1170,410,.092,.088,l+.02)
+      }
+      tap(1360,.012);for(let i=0;i<3;i++){puff(535,5100,.242,.146,i*.095);tone(405+i*80,1643,.28,.05,'sine',i*.095)}break;
     case 11:tone(215,1420,.19,.106,'sawtooth');puff(3720,476,.268,.122);tap(2031,.16);tap(1640,.209);tap(1221,.257);break
   }
+}
+function rocketThump(){
+  if(!ac||!prog.sound)return;
+  chirp(shotBus,2860,120,.225,.173,'noise');chirp(shotBus,155,42,.225,.162,'triangle')
 }
 // Character calls, each with a separate attack, glissando and tail.
 const calls={c:[702,937,.095],b:[320,1140,.176],f:[635,365,.125],a:[201,85,.21],s:[883,1722,.122],e:[595,1115,.236],u:[189,83,.107],w:[1374,803,.079],i:[1766,902,.165],

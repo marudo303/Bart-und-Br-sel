@@ -6,12 +6,14 @@ const diffNames=difficulties.map(d=>d.name);
 const closeBtn=()=>btn('back',svg('close'),'round','aria-label="Zurück"');
 const bar=title=>'<div class="rangeTop"><h2 id="modalName">'+title+'</h2>'+closeBtn()+'</div>';
 const noteText=t=>'<p class="footnote">'+t+'</p>';
-const tipAt=id=>[3,4,6,9,10,11,7,8].find(k=>Ledger.gate[k]===id+1);
+const tipStage=(id,k)=>[0,1,2].find(r=>r>Ledger.base[k]&&Ledger.gate(k,r)===id+1);
+const tipAt=id=>[...heroKinds,...regularKinds].find(k=>tipStage(id,k)!==undefined);
 function newTalent(id){
   const k=tipAt(id);
-  if(k===undefined||mode!=='story'||allowed(k))return '';
-  const d=unitFor(k);
-  return btn('tree',icon(k)+'<span>Neu im Talentbaum · '+d.name+'<small>'+d.role+' · '+Ledger.fee(k,0)+' ★</small></span>›','pill act unlock')
+  if(k===undefined||mode!=='story')return '';
+  const r=tipStage(id,k),d=unitFor(k);
+  if(allowed(k,r))return '';
+  return btn('tree',icon(k)+'<span>Neu im Upgrade Shop · '+d.name+' '+roman[r]+'<small>'+(r?d.ups[r-1]:d.role)+' · '+Ledger.fee(k,r)+' ★</small></span>›','pill act unlock')
 }
 function profilePanel(){
   const local=!cloud&&!loading;
@@ -30,9 +32,9 @@ function planPanel(){
   const story=mode==='story',endless=mode==='endless',cap=Ledger.ahead(player);
   return '<div class="rangeTop"><h2 id="modalName">'+(story?'Story':endless?'Endlos':'Freies Spiel')+'</h2>'+
     (story?'<span class="totalStars">★ '+Ledger.score(player)+' / 300</span>':btn('switchPlay',endless?'Freies Spiel':'∞ Endlos','pick'))+closeBtn()+'</div>'+
-    (story?'<div class="modes">'+btn('resume','Weiter · '+(currentLevel()+1),'pick')+btn('tree','★ Talente · '+Ledger.credits(player),'pick')+btn('settings',diffNames[prog.difficulty],'pick')+'</div>':tabs('mode',diffNames,prog.difficulty))+
+    (story?'<div class="modes">'+btn('resume','Weiter · '+(currentLevel()+1),'pick')+btn('tree','★ Upgrade Shop · '+Ledger.credits(player),'pick')+btn('settings',diffNames[prog.difficulty],'pick')+'</div>':tabs('mode',diffNames,prog.difficulty))+
     '<div class="postcard"><canvas width="930" height="180" id="panorama"></canvas>'+
-    '<div class="city"><small>Kapitel '+(page+1)+' von 20</small><strong>'+worlds[page].name+'</strong></div>'+
+    '<div class="city"><small>Kapitel '+(page+1)+' von 20'+(page>=10?' · '+(page>=15?3:2)+' Eingänge':page>=5?' · Weggabelungen':'')+'</small><strong>'+worlds[page].name+'</strong></div>'+
     btn('page-'+((page+19)%20),'‹','round prev','aria-label="Voriges Kapitel"')+btn('page-'+((page+1)%20),'›','round nextWorld','aria-label="Nächstes Kapitel"')+'</div>'+
     '<div class="worlds">'+worlds.map((w,i)=>btn('page-'+i,i+1,'pick','aria-label="Kapitel '+(i+1)+' · '+w.name+'" aria-pressed="'+(i===page)+'"')).join('')+'</div>'+
     '<div class="acts">'+levels.slice(page*5,page*5+5).map(v=>{
@@ -42,22 +44,36 @@ function planPanel(){
       return endless?'<div class="endRow">'+line+btn('board-'+i,svg('cup'),'pick','aria-label="Rangliste Level '+(i+1)+'"')+'</div>':line
     }).join('')+'</div>'
 }
+let upgradePage=0;
 function talentPanel(){
-  const n=Ledger.credits(player),lv=Ledger.ahead(player);
-  const rows=[...regularKinds,7,8].map(k=>{
-    const d=unitFor(k),start=Ledger.gate[k],r=player.caps[k],hero=isHero(k);
-    const choices=(hero?['Held']:roman).map((text,j)=>{
-      const have=r>=j,open=lv>=start&&j===r+1,cost=Ledger.fee(k,j);
-      return btn('skill-'+k+'-'+j,text+'<small>'+(have?'✓':cost+' ★')+'</small>','node '+(have?'got':open?'available':''),(!open||cost>n?'disabled ':'')+'aria-label="'+d.name+' '+text+(have?' aktiv':' für '+cost+' Sterne')+'"')
+  const n=Ledger.credits(player),lv=Ledger.ahead(player),perfect=Ledger.perfect(player);
+  const rows=(upgradePage?heroKinds:regularKinds).map(k=>{
+    const d=unitFor(k),r=player.caps[k],hero=isHero(k);
+    const choices=roman.slice(0,hero?2:3).map((text,j)=>{
+      const have=r>=j,open=Ledger.eligible(player,k,j)&&j===r+1,cost=Ledger.fee(k,j);
+      const desc=have?'freigeschaltet':cost+' Sterne, ab Level '+Ledger.gate(k,j)+(hero?', '+Ledger.need(k,j)+' perfekte Level':'');
+      return btn('skill-'+k+'-'+j,'<b>'+text+'</b><small>'+(have?'✓':cost+' ★')+'</small>'+(have?'':'<em>Lv. '+Ledger.gate(k,j)+(hero?'<i>'+Ledger.need(k,j)+' × 3★</i>':'')+'</em>'),
+        'node '+(have?'got':open?'available':''),(!open||cost>n?'disabled ':'')+'aria-label="'+d.name+' '+text+', '+desc+'"')
     }).join('');
-    return '<div class="branch">'+icon(k)+'<span><b>'+d.name+'</b><small>'+(start>lv?'Ab Level '+start+' · ':'')+d.role+'</small></span><div class="nodes">'+choices+'</div></div>'
+    const next=r+1,done=next>(hero?1:2),need=Ledger.need(k,next),charge=Ledger.fee(k,next);
+    const name=next?d.ups[next-1]:d.role,missing=done?'':[
+      lv<Ledger.gate(k,next)?'Level '+Ledger.gate(k,next):'',
+      perfect<need?need+' perfekte Level':'',n<charge?'noch '+(charge-n)+' ★':''
+    ].filter(Boolean);
+    const status=done?'Alle Stufen aktiv':missing.length?missing.join(' · ').replace(/^noch/,'Noch'):'Bereit für Stufe '+roman[next];
+    const hint=hero?(r<0?d.info:d.boost):'';
+    return '<section class="shopRow'+(hero?' squad':'')+'"><div class="branch">'+icon(k)+
+      '<span><b>'+d.name+'</b><small>'+(done?d.role:name)+'</small></span><div class="nodes">'+choices+'</div></div>'+
+      (hero?'<div class="pilotInfo">'+hint+'</div>':'')+'<div class="lockText'+(done||!missing.length?' clear':'')+'">'+status+'</div></section>'
   });
-  return bar('Talentbaum')+'<div class="funds">'+n+' ★ verfügbar · '+Ledger.score(player)+' ★ verdient</div>'+
-    noteText('Schalte die Stufen der Reihe nach frei. Im Level bezahlst du den Ausbau mit Münzen. Deine Ranglistensterne bleiben erhalten.')+rows.join('')+
-    noteText('Marcel und Linus kosten im Spiel je 1.000 Münzen. Pro Versuch kannst du jeden einmal rufen.')+btn('back','Zurück','pill')
+  return bar('Upgrade Shop')+'<div class="wallet"><b>'+n+' ★ verfügbar</b><span>'+Ledger.score(player)+' ★ verdient<br>'+perfect+(perfect===1?' perfektes Level':' perfekte Level')+'</span></div>'+
+    tabs('aisle',['Türme','★ Helden'],upgradePage)+
+    noteText(upgradePage?'Mit fünf Herzen schaffst du ein perfektes Level. Jeder Held kostet im Spiel 1.000 Münzen, Stufe II weitere 1.200.':
+    'Tippe auf eine goldene Stufe, um sie dauerhaft freizuschalten. Im Level zahlst du mit Münzen. Dein Rang bleibt erhalten.')+
+    rows.join('')+btn('back','Zurück','pill')
 }
 function lexPanel(){
-  const isEnemy=bookTab!==0,list=isEnemy?Object.keys(food).filter(k=>!!food[k].boss===(bookTab===2)):[7,8,...regularKinds];
+  const isEnemy=bookTab!==0,list=isEnemy?Object.keys(food).filter(k=>!!food[k].boss===(bookTab===2)):[...heroKinds,...regularKinds];
   return bar('Lexikon')+tabs('category',['Türme','Gegner','Bosse'],bookTab)+
     '<div class="catalogue">'+list.map(k=>{
       const d=isEnemy?food[k]:unitFor(k);
@@ -79,7 +95,7 @@ function foeFrame(now){
   if(bob>0)for(let f of [-1,1])shine(x+f*165,150-32*bob,25*bob,t)
 }
 function boardPanel(){
-  const select=boardId<0?noteText('Die besten Story-Sterne je Level zählen. Ausgaben im Talentbaum ändern deinen Rang nicht.'):
+  const select=boardId<0?noteText('Die besten Story-Sterne je Level zählen. Ausgaben im Upgrade Shop ändern deinen Rang nicht.'):
     '<select aria-label="Level wählen" id="pickBoard">'+levels.map(v=>'<option value="'+v.id+'" '+(boardId===v.id?'selected':'')+'>'+(v.id+1)+' · '+v.name+'</option>').join('')+'</select>'+tabs('boardDiff',diffNames,boardDiff)+noteText('Vollständig überstandene Wellen');
   return bar('Rangliste')+'<div class="modes">'+tabBtn('starBoard','Story',boardId<0)+tabBtn('waveBoard','∞ Endlos',boardId>=0)+'</div>'+select+
     '<div id="leaders" aria-live="polite">Lade Rangliste …</div>'+noteText(cloud?'Gemeinsame Online-Rangliste':'Profile auf diesem Gerät')+btn('back','Zurück','pill light')
@@ -170,10 +186,14 @@ function extraHandle(k,n,part,sub){
     case 'resume':mode='story';resumeCampaign();break;
     case 'free':case 'infinite':mode=k==='free'?'free':'endless';page=levels[prog.save?.id||0].world;openScene('levels');break;
     case 'switchPlay':mode=mode==='free'?'endless':'free';openScene('levels');break;
-    case 'talents':case 'tree':treeBack=scene||((game&&k==='tree')?'match':'');openScene('talents');break;
+    case 'talents':case 'tree':{
+      const k0=scene==='story'?tipAt(requested):game?.towers[sel]?.kind;
+      upgradePage=isHero(k0)?1:0;treeBack=scene||((game&&k==='tree')?'match':'');openScene('talents');break
+    }
+    case 'aisle':upgradePage=n===1?1:0;openScene('talents');break;
     case 'skill':{
       const rank=Number(sub),cost=Ledger.fee(n,rank),y=modal.scrollTop;
-      if(!active?.conflict&&player.caps[n]===rank-1&&Ledger.ahead(player)>=Ledger.gate[n]&&Ledger.credits(player)>=cost){
+      if(active&&!active.conflict&&player.caps[n]===rank-1&&Ledger.eligible(player,n,rank)&&Ledger.credits(player)>=cost){
         player.caps[n]=rank;persist();foley(280,1020,.24,.065,'triangle');openScene('talents');modal.scrollTop=y
       }
       break}
@@ -191,5 +211,3 @@ function extraHandle(k,n,part,sub){
   }
   return true
 }
-
-

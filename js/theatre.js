@@ -42,6 +42,7 @@ function tinTarget(x,y,s,i,time,t,kind){
 }
 function drawRange(v,t,kind,rank,age,count){
   ambient(v,t);
+  if(kind===12){airShow(t,rank,age,count);filmDust(960,480,t);return}
   const x=isHero(kind)?212:230,y=333,s=isHero(kind)?1.98:2.19,py=y+pivotY*s;
   const ready=age<0?clamp(1+age/.19,0,1):0,kick=age>=0?max(0,.28-age):0,a=-.041;
   const targets=kind===7?[[535,313,1.05],[686,216,1.1],[836,320,1.04]]:
@@ -137,11 +138,11 @@ function interlude(v,t,id,final){
       curve('#87482b',6,642,271,518,79+49*sin(theta),237+travel*361,185-87*sin(theta))
     }
     save(237+travel*361,185-(id===14?30:87)*sin(travel*PI)+8*sin(t*4),1.13,1.13,travel*TAU);storyProp(id,t);back();
-    save(722,318-absBounce(t-.44)*32,1.93,1.93);gun(h,t,0,lv.world>1?2:lv.world,-1,clamp((t-2.22)/1.4,0,1));back()
+    save(722,318-absBounce(t-.44)*32,1.93,1.93);gun(h,t,0,tipAt(id)===h?tipStage(id,h):isHero(h)?0:lv.world>1?2:lv.world,-1,clamp((t-2.22)/1.4,0,1));back()
     if(t>2.6&&t<4.4){save(393,171+sin(11*t)*4,1,1,-.12);label(id%2?'?!':'!',0,0,68,'#ffcb41');back()}
   }else{
     save(750,320,1.31);house(t,false);back();label('Z',558,157+10*sin(t*2),40,cream)
-    save(430,358,1.46);gun(7,t);back();save(740,373,1.42);gun(8,t,0,0,-1);back()
+    save(191,366,1.47);gun(12,t,0,1);back();save(459,358,1.46);gun(7,t);back();save(740,373,1.42);gun(8,t,0,0,-1);back()
   }
   if(t<.33)iris(449,227,t*2100,960,480)
   filmDust(960,480,t)
@@ -156,7 +157,7 @@ function rangeMarkup(){
   const choice=(act,i,name)=>btn(act+'-'+i,name,'pick','aria-pressed="false"');
   return '<div class="rangeTop">'+btn('sound','','round audio','aria-label="Ton"')+
     '<h2 id="modalName">Schießstand</h2>'+btn('back',svg('close'),'round','aria-label="Schießstand schließen"')+'</div>'+
-    '<div class="barbers" role="group" aria-label="Geschütz wählen">'+[7,8,...regularKinds].map(i=>{const d=unitFor(i);return choice('test',i,(isHero(i)?'★ ':'')+(d.short||d.name))}).join('')+'</div>'+
+    '<div class="barbers" role="group" aria-label="Geschütz wählen">'+[...heroKinds,...regularKinds].map(i=>{const d=unitFor(i);return choice('test',i,(isHero(i)?'<span aria-hidden="true">★ </span>':'')+(i===12?'Hedi & Heidi':d.short||d.name))}).join('')+'</div>'+
     '<button class="rangeStage" data-act="fire" aria-label="Probeschuss abgeben"><canvas id="sample" width="1152" height="576"></canvas></button>'+
     '<div class="rangeInfo"><div id="brief" aria-live="polite"></div>'+
     '<div class="steps" role="group" aria-label="Ausbaustufe"><span>Stufe</span>'+roman.map((n,i)=>choice('step',i,n)).join('')+'</div>'+
@@ -164,10 +165,9 @@ function rangeMarkup(){
 }
 function selectGun(){
   const r=stageShow,{kind,rank}=r,d=unitFor(kind),s=stats(r);
-  modal.querySelector('.steps').hidden=isHero(kind);
-  modal.querySelector('.rangeInfo').classList.toggle('legend',isHero(kind));
+  modal.querySelector('[data-act="step-2"]').hidden=isHero(kind);
   r.age=10;r.count=0;r.drawn=-1;
-  $('brief').innerHTML='<strong>'+d.name+' · '+d.weapon+'</strong><span>'+d.info+'</span><b>'+(kind===9?(1.4+rank*.3).toFixed(1).replace('.',',')+' s Halt':kind===10?(70+rank*5)+' % langsamer':s.hit+' Schaden')+' &nbsp;·&nbsp; '+s.cd.toFixed(2).replace('.',',')+' s'+(kind===5?' zum Start':kind===8?' pro Salve':kind===7?' pro Blitz':kind===9||kind===10?' Abklingzeit':' pro Schuss')+'</b>';
+  $('brief').innerHTML='<strong>'+d.name+' · '+d.weapon+'</strong><span>'+(isHero(kind)&&rank?d.boost:d.info)+'</span><b>'+(kind===9?(1.4+rank*.3).toFixed(1).replace('.',',')+' s Halt':kind===10?(70+rank*5)+' % langsamer':s.hit+(kind===12?' pro Rakete':' Schaden'))+' &nbsp;·&nbsp; '+s.cd.toFixed(2).replace('.',',')+' s'+(kind===5?' zum Start':kind===8||kind===12?' pro Salve':kind===7?' pro Blitz':kind===9||kind===10?' Abklingzeit':' pro Schuss')+'</b>';
   for(const b of modal.querySelectorAll('.pick'))b.setAttribute('aria-pressed',String(b.dataset.act==='test-'+kind||b.dataset.act==='step-'+rank))
   chargeRange()
 }
@@ -185,7 +185,7 @@ function rangeHandle(k,n){
       stageShow.age=-.19;stageShow.count++;stageShow.drawn=-1;chargeRange()
     }
   }else if(k==='test'||k==='step'){
-    if(k==='test'&&unitFor(n)){stageShow.kind=n;if(isHero(n))stageShow.rank=0}else if(k==='step'&&n>=0&&n<=2)stageShow.rank=n;else return;
+    if(k==='test'&&unitFor(n)){stageShow.kind=n;if(isHero(n))stageShow.rank=0}else if(k==='step'&&n>=0&&n<=(isHero(stageShow.kind)?1:2))stageShow.rank=n;else return;
     selectGun()
   }
 }
@@ -206,11 +206,12 @@ function advanceShow(now){
   const was=r.age;r.age+=elapsed;
   if(isRange){
     if(was<0&&r.age>=0)popSound(r.kind,.075);
+    if(r.kind===12&&was<.56&&r.age>=.56)rocketThump();
     
     
     chargeRange()
   }
-  const cel=quiet&&r.age>1.12&&isRange?0:Math.floor(r.time*(r.age<.33?60:24));
+  const cel=quiet&&r.age>1.8&&isRange?0:Math.floor(r.time*(r.age<.33?60:24));
   if(cel===r.drawn||r.drawn===Infinity)return;
   r.drawn=cel;
   const ctx=$('sample').getContext('2d');setPen(ctx);g.setTransform(1.2,0,0,1.2,0,0);
@@ -221,5 +222,3 @@ function advanceShow(now){
     if(r.time>=reelLength-.98)r.drawn=Infinity
   }else interlude(r.v,quiet?3.5:r.time,id,scene==='ending')
 }
-
-
